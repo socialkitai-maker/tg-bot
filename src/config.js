@@ -29,6 +29,7 @@ module.exports = {
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
   ADMIN_CHAT_ID: process.env.ADMIN_CHAT_ID ? Number(process.env.ADMIN_CHAT_ID) : null,
   ADMIN_BOT_TOKEN: process.env.ADMIN_BOT_TOKEN,
+  ADMIN_BOT_USERNAME: process.env.ADMIN_BOT_USERNAME || 'Ai_bg_adminBot',
 
   UPI_ID: process.env.UPI_ID || '7435012637.wallet@phonepe',
   UPI_NAME: process.env.UPI_NAME || 'Mohit',

@@ -13,7 +13,7 @@ const mainBot = new Telegraf(config.BOT_TOKEN);
 
 // Polyfill getMe to avoid API call on every handleUpdate (Render free tier network issue)
 const adminBotId = parseInt(config.ADMIN_BOT_TOKEN.split(':')[0]);
-bot.telegram.getMe = async () => ({ id: adminBotId, is_bot: true, first_name: 'Admin', username: 'Ai_bg_adminBot' });
+bot.telegram.getMe = async () => ({ id: adminBotId, is_bot: true, first_name: 'Admin', username: config.ADMIN_BOT_USERNAME });
 
 const ADMIN_ID = config.ADMIN_CHAT_ID;
 if (!ADMIN_ID) console.error('ADMIN_CHAT_ID not set — admin bot will reject all updates');
