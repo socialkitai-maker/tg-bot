@@ -1221,6 +1221,15 @@ async function startBot() {
     { command: 'cancel', description: '❌ Cancel pending operation' },
   ]).catch(() => {});
 
+  // Someone with BotFather access can replace the menu button with a URL ("Get Access" link).
+  // Force it back to the normal commands menu on every boot.
+  await bot.telegram.setChatMenuButton({ menuButton: { type: 'commands' } })
+    .then(() => console.log('Menu button reset to commands'))
+    .catch(err => console.warn('Menu button reset failed:', err.message));
+  if (config.ADMIN_CHAT_ID) {
+    await bot.telegram.setChatMenuButton({ chatId: config.ADMIN_CHAT_ID, menuButton: { type: 'commands' } }).catch(() => {});
+  }
+
   if (mainWebhook) {
     await bot.telegram.setWebhook(mainWebhook, { drop_pending_updates: true, secret_token: MAIN_WEBHOOK_SECRET });
     console.log('Main webhook set:', mainWebhook);
