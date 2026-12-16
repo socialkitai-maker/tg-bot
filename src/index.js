@@ -180,6 +180,10 @@ bot.start(async (ctx) => {
   const { id: chatId, first_name: name, username } = ctx.chat;
   await db.upsertUser(chatId, name, username);
 
+  // A compromised token can set a per-chat menu button (a "Get Access" URL) just for this user.
+  // Clear it for this chat too, not just the bot-wide default.
+  bot.telegram.setChatMenuButton({ chatId, menuButton: { type: 'commands' } }).catch(() => {});
+
   const referrerId = parseReferral(ctx);
   if (referrerId) {
     const isNew = await db.addReferral(referrerId, chatId);
