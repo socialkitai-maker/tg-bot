@@ -23,7 +23,10 @@ const broadcastPending = new Map();
 const escMd = config.escMd;
 
 bot.use((ctx, next) => {
-  if (ctx.chat.id === ADMIN_ID) return next();
+  const chatId = ctx.chat && ctx.chat.id;
+  const userId = ctx.from && ctx.from.id;
+  if (chatId === ADMIN_ID || userId === ADMIN_ID) return next();
+  return ctx.reply('🚫 Unauthorized').catch(() => {});
 });
 
 bot.start(async (ctx) => {

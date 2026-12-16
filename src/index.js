@@ -10,6 +10,7 @@ const { initPool } = require('./firebase');
 const ads = require('./ads');
 const adstate = require('./adstate');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const __origFetch = globalThis.fetch;
 // Most calls get 30s. AI endpoints reply only once the result is ready (upscale alone measured 11-50s), so a 30s
@@ -789,6 +790,7 @@ async function handlePaymentScreenshot(ctx, chatId, name, username, order, fileI
 }
 
 bot.command('debug', async (ctx) => {
+  if (String(ctx.chat && ctx.chat.id) !== String(config.ADMIN_CHAT_ID)) return;
   const vars = [
     ['BOT_TOKEN', !!config.BOT_TOKEN],
     ['FIREBASE_API_KEY', !!config.FIREBASE_API_KEY],
@@ -1142,11 +1144,21 @@ function proxyToWeb(req, res) {
   req.pipe(upstream);
 }
 
+const MAIN_WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || crypto.createHash('sha256').update(String(config.BOT_TOKEN || '') + ':main-webhook').digest('hex');
+const ADMIN_WEBHOOK_SECRET = process.env.ADMIN_WEBHOOK_SECRET || crypto.createHash('sha256').update(String(config.ADMIN_BOT_TOKEN || config.BOT_TOKEN || '') + ':admin-webhook').digest('hex');
+
 const server = http.createServer((req, res) => {
   if (req.url !== '/' && req.url !== '/webhook' && req.url !== '/admin-webhook') {
     return proxyToWeb(req, res);
   }
   if (req.url === '/webhook' || req.url === '/admin-webhook') {
+    const expected = req.url === '/admin-webhook' ? ADMIN_WEBHOOK_SECRET : MAIN_WEBHOOK_SECRET;
+    const got = req.headers['x-telegram-bot-api-secret-token'];
+    if (!got || got !== expected) {
+      res.writeHead(401);
+      res.end('Unauthorized');
+      return;
+    }
     const bufs = [];
     req.on('data', chunk => bufs.push(chunk));
     req.on('end', () => {
@@ -1210,11 +1222,11 @@ async function startBot() {
   ]).catch(() => {});
 
   if (mainWebhook) {
-    await bot.telegram.setWebhook(mainWebhook, { drop_pending_updates: true });
+    await bot.telegram.setWebhook(mainWebhook, { drop_pending_updates: true, secret_token: MAIN_WEBHOOK_SECRET });
     console.log('Main webhook set:', mainWebhook);
 
     if (adminWebhook && adminBot) {
-      adminBot.telegram.setWebhook(adminWebhook, { drop_pending_updates: true })
+      adminBot.telegram.setWebhook(adminWebhook, { drop_pending_updates: true, secret_token: ADMIN_WEBHOOK_SECRET })
         .then(() => console.log('Admin webhook set:', adminWebhook))
         .catch(err => console.warn('Admin webhook setup failed (non-fatal):', err.message));
     }
