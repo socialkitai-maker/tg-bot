@@ -16,6 +16,7 @@ const adminBotId = parseInt(config.ADMIN_BOT_TOKEN.split(':')[0]);
 bot.telegram.getMe = async () => ({ id: adminBotId, is_bot: true, first_name: 'Admin', username: 'Ai_bg_adminBot' });
 
 const ADMIN_ID = config.ADMIN_CHAT_ID;
+if (!ADMIN_ID) console.error('ADMIN_CHAT_ID not set — admin bot will reject all updates');
 let lastError = null;
 
 const broadcastPending = new Map();
