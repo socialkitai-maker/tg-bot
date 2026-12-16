@@ -23,7 +23,24 @@ const broadcastPending = new Map();
 
 const escMd = config.escMd;
 
+// Telegram's legacy Markdown chokes on stray _ inside placeholders like <chat_id>.
+// The admin bot is a utility bot, so send plain text everywhere instead of risking
+// "Can't find end of the entity" errors that make commands silently do nothing.
+function plainText(t) {
+  return String(t)
+    .replace(/\\([_*[\]()~`>#+\-=|{}.!])/g, '$1')
+    .replace(/`/g, '')
+    .replace(/\*/g, '');
+}
+
 bot.use((ctx, next) => {
+  const origReply = ctx.reply.bind(ctx);
+  ctx.reply = (text, extra) => {
+    if (extra && extra.parse_mode) extra = { ...extra, parse_mode: undefined };
+    return origReply(plainText(text), extra);
+  };
+  ctx.replyWithMarkdown = (text, extra) => ctx.reply(text, extra);
+
   const chatId = ctx.chat && ctx.chat.id;
   const userId = ctx.from && ctx.from.id;
   if (chatId === ADMIN_ID || userId === ADMIN_ID) return next();
@@ -158,8 +175,8 @@ bot.action('adm_menu', async (ctx) => {
   await ctx.answerCbQuery();
   const total = await db.getTotalStats();
   await ctx.editMessageText(
-    `📊 *Bot Analytics*\n\n👥 Users: *${total.totalUsers}*\n🖼️ Ops: *${total.totalImages}*\n📸 Today: *${total.todayImages}*`,
-    { parse_mode: 'Markdown', reply_markup: adminNav.reply_markup }
+    plainText(`📊 *Bot Analytics*\n\n👥 Users: *${total.totalUsers}*\n🖼️ Ops: *${total.totalImages}*\n📸 Today: *${total.todayImages}*`),
+    { reply_markup: adminNav.reply_markup }
   );
 });
 
@@ -281,7 +298,7 @@ async function sendScreenshotToAdmin(fileId, caption) {
   const res = await fetch(fileLink.href, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`Download failed ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
-  return await bot.telegram.sendPhoto(ADMIN_ID, { source: buf }, { caption, parse_mode: 'Markdown' });
+  return await bot.telegram.sendPhoto(ADMIN_ID, { source: buf }, { caption: plainText(caption) });
 }
 
 bot.command('send', async (ctx) => {
@@ -377,8 +394,7 @@ bot.command('ban', async (ctx) => {
     try {
       await mainBot.telegram.sendMessage(
         targetId,
-        `⛔ Your access to AI Image Editor Bot has been *blocked*.\n\nIf you think this is a mistake, contact support: /support`,
-        { parse_mode: 'Markdown' }
+        `⛔ Your access to AI Image Editor Bot has been blocked.\n\nIf you think this is a mistake, contact support: /support`
       );
     } catch {}
   } catch (err) {
@@ -489,8 +505,7 @@ bot.command('reply', async (ctx) => {
   try {
     await mainBot.telegram.sendMessage(
       ticket.chat_id,
-      `📬 *Reply to your ticket #${ticketId}*\n\n${escMd(replyMsg)}\n\nNeed more help? Send /support`,
-      { parse_mode: 'Markdown' }
+      plainText(`📬 Reply to your ticket #${ticketId}\n\n${replyMsg}\n\nNeed more help? Send /support`)
     );
     await ctx.reply(`✅ Reply sent to ticket #${ticketId}`);
   } catch {
@@ -514,14 +529,13 @@ bot.command('close', async (ctx) => {
   try {
     await mainBot.telegram.sendMessage(
       ticket.chat_id,
-      `✅ *Ticket #${ticketId} has been closed.*\n\nIf you have more questions, send /support anytime!`,
-      { parse_mode: 'Markdown' }
+      plainText(`✅ Ticket #${ticketId} has been closed.\n\nIf you have more questions, send /support anytime!`)
     );
   } catch {}
 });
 
 bot.command('debug', async (ctx) => {
-  await ctx.reply(debugText(), { parse_mode: 'Markdown', reply_markup: { inline_keyboard: navRow() } });
+  await ctx.reply(debugText(), { reply_markup: { inline_keyboard: navRow() } });
 });
 
 bot.telegram.setMyCommands([
@@ -551,7 +565,7 @@ async function sendDailyReport() {
     msg += `🖼️ Operations: *${parseInt(r.ops || 0)}*\n`;
     msg += `🎬 Ad rewards: *${parseInt(r.ad_rewards || 0)}*\n`;
     msg += `🎫 New tickets: *${parseInt(r.new_tickets || 0)}*\n`;
-    await bot.telegram.sendMessage(ADMIN_ID, msg, { parse_mode: 'Markdown' });
+    await bot.telegram.sendMessage(ADMIN_ID, plainText(msg));
   } catch (err) {
     console.error('Daily report error:', err.message);
   }
