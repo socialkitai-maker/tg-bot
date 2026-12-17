@@ -487,6 +487,37 @@ bot.action(/ban_(\d+)/, async (ctx) => {
   await ctx.reply(`⛔ Ban \`${chatId}\`:\n\nType: /ban ${chatId} <reason>`);
 });
 
+// Xovia Keys payment claims: the message itself comes from the Xovia portal (lib/telegram.js there), not from
+// this bot — these buttons just action it against the portal's own admin API, a separate project/token.
+bot.action(/^xovia_(approve|reject)_([A-Z0-9-]+)$/, async (ctx) => {
+  const decision = ctx.match[1];
+  const machine = ctx.match[2];
+  if (!config.XOVIA_ADMIN_TOKEN) {
+    await ctx.answerCbQuery('XOVIA_ADMIN_TOKEN not set on this bot', { show_alert: true }).catch(() => {});
+    return;
+  }
+  await ctx.answerCbQuery(decision === 'approve' ? 'Approving…' : 'Rejecting…').catch(() => {});
+  const original = ctx.callbackQuery.message.text || '';
+  try {
+    const res = await fetch(`${config.XOVIA_PORTAL_URL}/api/admin`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${config.XOVIA_ADMIN_TOKEN}` },
+      body: JSON.stringify({ action: decision === 'approve' ? 'payment.approve' : 'payment.reject', machine }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      await ctx.reply(`⚠️ Xovia ${decision} failed for ${machine}: ${body.error || res.status}`);
+      return;
+    }
+    const label = decision === 'approve' ? '✅ Approved — key releases on their next Generate' : '❌ Rejected — still pending, they can resubmit a UTR';
+    await ctx.editMessageText(`${original}\n\n${label}`, { reply_markup: { inline_keyboard: [] } })
+      .catch(() => ctx.reply(`${label} (${machine})`));
+  } catch (e) {
+    await ctx.reply(`⚠️ Could not reach the Xovia portal: ${e.message}`);
+  }
+});
+
 bot.command('reply', async (ctx) => {
   const parts = ctx.message.text.split(' ');
   if (parts.length < 3) return ctx.reply('Usage: /reply <ticket_id> <your message>');

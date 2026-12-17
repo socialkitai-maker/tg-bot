@@ -33,6 +33,10 @@ module.exports = {
 
   UPI_ID: process.env.UPI_ID || '7435012637.wallet@phonepe',
   UPI_NAME: process.env.UPI_NAME || 'Mohit',
+
+  // Xovia Keys portal (separate project): lets the admin bot action its Allow/Reject buttons on a payment claim.
+  XOVIA_PORTAL_URL: process.env.XOVIA_PORTAL_URL || 'https://xovia-keys-inky.vercel.app',
+  XOVIA_ADMIN_TOKEN: process.env.XOVIA_ADMIN_TOKEN,
   PREMIUM_PLANS: {
     monthly: { label: 'Monthly', price: 49, days: 30 },
     yearly: { label: 'Yearly', price: 499, days: 365 },
